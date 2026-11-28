@@ -56,7 +56,7 @@ class TasksController < ApplicationController
 
     def task_params
       params.expect(
-        task: [ :title, :parent_id, :category_id, :position, :estimate_pomodoros, :starts_on, :due_on, :done,
+        task: [ :title, :parent_id, :category_id, :position, :estimate_pomodoros, :starts_on, :due_on, :done, :memo,
                 { tag_ids: [] } ]
       )
     end

@@ -230,6 +230,14 @@ class TaskBoard < Funicular::Component
     update_task(task["id"], due_on: value.empty? ? nil : value)
   end
 
+  def handle_memo_blur(_event)
+    task = tree.find(state[:selected_id])
+    return unless task
+    value = field_value(task, "memo")
+    return if value == (task["memo"] || "")
+    update_task(task["id"], memo: value.empty? ? nil : value)
+  end
+
   # タグ追加ドロップダウンで選んだら即そのタグを付けて、ドロップダウンは
   # （選択肢が変わって再描画されるので）自然と「+ タグを追加」に戻る
   def handle_add_tag(_event)
@@ -484,6 +492,13 @@ class TaskBoard < Funicular::Component
           input(type: "date", id: detail_field_id(task, "due_on"), value: task["due_on"].to_s,
                 class: "fmn-detail__input", onchange: :handle_due_on_change)
         end
+      end
+
+      div(class: "fmn-detail__field") do
+        label(for: detail_field_id(task, "memo"), class: "fmn-detail__label") { "メモ（Markdown）" }
+        textarea(id: detail_field_id(task, "memo"), class: "fmn-detail__input fmn-detail__memo",
+                 rows: 6, placeholder: "# 見出しや - リストなどMarkdownで書けます",
+                 value: task["memo"].to_s, onblur: :handle_memo_blur)
       end
 
       unless t.leaf?(task)

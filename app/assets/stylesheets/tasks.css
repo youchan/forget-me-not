@@ -127,6 +127,7 @@
 .fmn-detail__field { display: grid; gap: .25rem; }
 .fmn-detail__label { font-size: .8125rem; font-weight: 500; color: var(--fmn-muted); }
 .fmn-detail__note { margin: 0; font-size: .8125rem; color: var(--fmn-muted); }
+.fmn-detail__memo { resize: vertical; min-height: 6rem; font-family: ui-monospace, monospace; font-size: .875rem; line-height: 1.5; }
 .fmn-detail__meta { display: flex; gap: .75rem; flex-wrap: wrap; font-size: .875rem; color: var(--fmn-muted); }
 .fmn-detail__meta .is-today { color: var(--fmn-split); font-weight: 600; }
 .fmn-detail__meta .is-overdue { color: var(--fmn-danger); font-weight: 600; }

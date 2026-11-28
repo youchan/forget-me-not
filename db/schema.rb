@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_11_12_010608) do
+ActiveRecord::Schema[8.1].define(version: 2026_11_23_015754) do
   create_table "categories", force: :cascade do |t|
     t.string "name", null: false
     t.integer "user_id", null: false
@@ -66,6 +66,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_12_010608) do
     t.date "due_on"
     t.datetime "completed_at"
     t.integer "category_id", null: false
+    t.text "memo"
     t.index ["category_id"], name: "index_tasks_on_category_id"
     t.index ["parent_id"], name: "index_tasks_on_parent_id"
     t.index ["user_id", "parent_id", "position"], name: "index_tasks_on_user_id_and_parent_id_and_position"

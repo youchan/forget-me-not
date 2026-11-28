@@ -27,7 +27,7 @@ class TasksControllerTest < ActionDispatch::IntegrationTest
     assert_response :success
     titles = response.parsed_body.map { |t| t["title"] }
     assert_equal [ mine.title ], titles
-    assert_equal %w[ id parent_id position title estimate_pomodoros starts_on due_on completed_at done created_at updated_at ].sort,
+    assert_equal %w[ id parent_id position title estimate_pomodoros starts_on due_on completed_at done memo tag_ids created_at updated_at ].sort,
                  response.parsed_body.first.keys.sort
   end
 
@@ -49,6 +49,13 @@ class TasksControllerTest < ActionDispatch::IntegrationTest
     patch task_url(task, format: :json), params: { task: { done: true } }, as: :json
     assert_response :success
     assert response.parsed_body["done"]
+  end
+
+  test "メモを保存できる" do
+    task = @user.tasks.create!(title: "t")
+    patch task_url(task, format: :json), params: { task: { memo: "# 見出し\n- リスト" } }, as: :json
+    assert_response :success
+    assert_equal "# 見出し\n- リスト", response.parsed_body["memo"]
   end
 
   test "他人のタスクは更新できない" do
