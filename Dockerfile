@@ -2,8 +2,9 @@
 # check=error=true
 
 # This Dockerfile is designed for production, not development. Use with Kamal or build'n'run by hand:
-# docker build -t forget_me_not .
-# docker run -d -p 80:80 -e RAILS_MASTER_KEY=<value from config/master.key> --name forget_me_not forget_me_not
+# docker build -t forget-me-not .
+# docker run -d --restart unless-stopped --env-file .env.production -p 127.0.0.1:3001:80 -v "$PWD/storage:/rails/storage" --name forget-me-not forget-me-not
+# .env.production needs SECRET_KEY_BASE, ADDITIONAL_HOST and WEBAUTHN_ORIGIN (plus RELATIVE_URL_ROOT when mounted under a path).
 
 # For a containerized dev environment, see Dev Containers: https://guides.rubyonrails.org/getting_started_with_devcontainer.html
 
@@ -34,6 +35,9 @@ FROM base AS build
 RUN apt-get update -qq && \
     apt-get install --no-install-recommends -y build-essential git libvips libyaml-dev pkg-config && \
     rm -rf /var/lib/apt/lists /var/cache/apt/archives
+
+# Node.js is only needed at build time: funicular:compile (run by assets:precompile) uses it to build app.mrb
+COPY --from=docker.io/library/node:24-slim /usr/local/bin/node /usr/local/bin/node
 
 # Install application gems
 COPY vendor/* ./vendor/
