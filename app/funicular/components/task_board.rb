@@ -61,10 +61,12 @@ class TaskBoard < Funicular::Component
   end
 
   # ルートタスクは今見ているカテゴリに入る。サブタスクはどのみちサーバー側で
-  # 親と同じカテゴリに揃えられるので、category_id を渡しておいて問題ない
+  # 親と同じカテゴリに揃えられるので、category_id を渡しておいて問題ない。
+  # タグで絞り込み中なら、作った直後に一覧から消えないようそのタグを付ける
   def create_task(attrs)
     category_id = Funicular.active_category_id
     attrs = attrs.merge(category_id: category_id.empty? ? nil : category_id)
+    attrs = attrs.merge(tag_ids: [ state[:active_tag_id] ]) if state[:active_tag_id]
     Funicular::HTTP.post("#{Funicular.mount_base_path}/tasks.json", { task: attrs }) do |response|
       if response.ok
         patch(tasks: state[:tasks] + [ response.data ], error: nil)
@@ -167,6 +169,11 @@ class TaskBoard < Funicular::Component
     field = JS.document.getElementById("tag-filter-select")
     raw = field ? field[:value].to_s : ""
     patch(active_tag_id: raw.empty? ? nil : raw.to_i)
+  end
+
+  # タグのバッジをクリック: そのタグで絞り込む。絞り込み中のタグなら解除する
+  def toggle_tag_filter(tag_id)
+    -> { patch(active_tag_id: state[:active_tag_id] == tag_id ? nil : tag_id) }
   end
 
   # 右ペインでのタグの付け外し
@@ -445,14 +452,17 @@ class TaskBoard < Funicular::Component
   end
 
   # 「すぐ終わる/見積もりなし」などの分類バッジの代わりに、付いてるタグをバッジで出す。
-  # task を渡すとクリックで外せる（右ペインの詳細用）
+  # クリックするとそのタグで絞り込む。task を渡すとクリックで外せる（右ペインの詳細用）
   def render_tag_badges(tags, task: nil)
     tags.each do |tg|
       if task
         button(key: tg["id"], class: "fmn-badge fmn-badge--tag fmn-badge--removable",
                onclick: toggle_task_tag(task, tg["id"]), title: "クリックで外す") { "#{tg["name"]} ×" }
       else
-        span(key: tg["id"], class: "fmn-badge fmn-badge--tag") { tg["name"] }
+        active = state[:active_tag_id] == tg["id"]
+        button(key: tg["id"], class: "fmn-badge fmn-badge--tag fmn-badge--filter#{active ? " is-active" : ""}",
+               onclick: toggle_tag_filter(tg["id"]), "aria-pressed": active.to_s,
+               title: active ? "絞り込みを解除" : "「#{tg["name"]}」で絞り込む") { tg["name"] }
       end
     end
   end

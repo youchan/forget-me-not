@@ -106,6 +106,10 @@
   border: none; white-space: nowrap; font-family: inherit;
 }
 .fmn-badge--tag { color: var(--fmn-unest); background: var(--fmn-unest-bg); }
+.fmn-badge--filter { cursor: pointer; }
+.fmn-badge--filter:hover { background: #e5e7eb; }
+.fmn-badge--filter.is-active { color: #fff; background: var(--fmn-primary); }
+.fmn-badge--filter.is-active:hover { background: var(--fmn-primary-hover); }
 .fmn-row.is-done .fmn-badge { opacity: .5; }
 
 .fmn-meta { flex: none; display: flex; gap: .6rem; align-items: center; font-size: .8125rem; color: var(--fmn-muted); white-space: nowrap; }
