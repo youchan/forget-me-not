@@ -39,6 +39,9 @@ module ForgetMeNot
     # Don't generate system test files.
     config.generators.system_tests = nil
 
+    # Whether new accounts can be created at /sign_up. Production turns this off.
+    config.x.sign_up_enabled = true
+
     # Set in .env (untracked) for deployments reverse-proxied through a custom domain.
     config.hosts << ENV["ADDITIONAL_HOST"] if ENV["ADDITIONAL_HOST"].present?
 

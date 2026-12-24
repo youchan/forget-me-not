@@ -21,8 +21,10 @@
     </button>
   </form>
 
-  <p class="mt-5 text-center">
-    アカウントまだ持ってない?
-    <%= link_to "新規登録", sign_up_path, class: "text-blue-600 font-medium" %>
-  </p>
+  <% if Rails.configuration.x.sign_up_enabled %>
+    <p class="mt-5 text-center">
+      アカウントまだ持ってない?
+      <%= link_to "新規登録", sign_up_path, class: "text-blue-600 font-medium" %>
+    </p>
+  <% end %>
 </div>

@@ -77,6 +77,10 @@ Rails.application.configure do
   # the I18n.default_locale when a translation cannot be found).
   config.i18n.fallbacks = true
 
+  # This is a personal app on a public URL, so nobody can create new accounts.
+  # Set ALLOW_SIGN_UP=true temporarily to register the first user on an empty database.
+  config.x.sign_up_enabled = ENV["ALLOW_SIGN_UP"] == "true"
+
   # Do not dump schema after migrations.
   config.active_record.dump_schema_after_migration = false
 
