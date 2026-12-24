@@ -38,7 +38,7 @@ class RegistrationsController < ApplicationController
       return render json: { error: "登録セッションが切れてもうた。最初からやり直してや" }, status: :unprocessable_content
     end
 
-    webauthn_credential = WebAuthn::Credential.from_create(params.require(:credential).permit!.to_h)
+    webauthn_credential = WebAuthn::Credential.from_create(credential_params.to_h)
 
     begin
       webauthn_credential.verify(registration["challenge"])
@@ -63,5 +63,14 @@ class RegistrationsController < ApplicationController
     rescue ActiveRecord::RecordInvalid => e
       render json: { error: e.record.errors.full_messages.join(", ") }, status: :unprocessable_content
     end
+  end
+
+  private
+
+  def credential_params
+    params.require(:credential).permit(
+      :type, :id, :rawId, :authenticatorAttachment,
+      response: [ :attestationObject, :clientDataJSON, transports: [] ]
+    )
   end
 end
