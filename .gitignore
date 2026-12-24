@@ -39,3 +39,6 @@
 
 # PicoRuby.wasm (bin/rails funicular:install:wasm で配置。本番は CDN から読む)
 /public/picoruby
+
+# Claude Code の個人用設定（APIトークンを置く）
+/.claude/settings.local.json

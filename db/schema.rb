@@ -10,7 +10,18 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_11_23_015754) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_24_130000) do
+  create_table "api_tokens", force: :cascade do |t|
+    t.integer "user_id", null: false
+    t.string "name", null: false
+    t.string "token_digest", null: false
+    t.datetime "last_used_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["token_digest"], name: "index_api_tokens_on_token_digest", unique: true
+    t.index ["user_id"], name: "index_api_tokens_on_user_id"
+  end
+
   create_table "categories", force: :cascade do |t|
     t.string "name", null: false
     t.integer "user_id", null: false
@@ -82,6 +93,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_23_015754) do
     t.index ["webauthn_id"], name: "index_users_on_webauthn_id", unique: true
   end
 
+  add_foreign_key "api_tokens", "users"
   add_foreign_key "categories", "users"
   add_foreign_key "passkeys", "users"
   add_foreign_key "taggings", "tags"

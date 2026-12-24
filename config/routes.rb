@@ -2,6 +2,12 @@ Rails.application.routes.draw do
   resources :tasks, only: %i[ index create update destroy ]
   resources :categories, except: [ :show ]
   resources :tags, except: [ :show ]
+
+  # Claude Code などから使う読み取り専用の API（トークン認証。使い方は CLAUDE.md）
+  namespace :api, defaults: { format: :json } do
+    resources :tasks, only: :index
+  end
+
   # 旧 Todo の URL から来た場合
   get "todos", to: redirect { |_params, request| "#{request.script_name}/tasks" }
 

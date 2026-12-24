@@ -3,6 +3,7 @@ class User < ApplicationRecord
   has_many :tasks, dependent: :destroy
   has_many :categories, dependent: :destroy
   has_many :tags, dependent: :destroy
+  has_many :api_tokens, dependent: :destroy
 
   after_create :create_default_category
 
