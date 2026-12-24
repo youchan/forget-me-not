@@ -42,3 +42,6 @@
 
 # Claude Code の個人用設定（APIトークンを置く）
 /.claude/settings.local.json
+
+# 個人のグローバル gitignore で `tags`（ctags）を無視していても、このフォルダは追跡する
+!/app/views/tags/
