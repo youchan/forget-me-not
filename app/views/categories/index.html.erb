@@ -19,13 +19,16 @@
               <span class="text-xs text-gray-400 font-medium">(既定)</span>
             <% end %>
           </span>
-          <div class="flex gap-1 shrink-0">
+          <div class="flex items-center gap-1 shrink-0">
             <%= link_to "編集", edit_category_path(category),
                   class: "rounded-md px-2.5 py-1 text-sm hover:bg-gray-100 font-medium" %>
             <% unless category.is_default? %>
-              <%= button_to "削除", category_path(category), method: :delete,
+              <%= button_to category_path(category), method: :delete,
+                    title: "削除", "aria-label": "「#{category.name}」を削除",
                     data: { turbo_confirm: "「#{category.name}」を削除します。中のタスクは既定カテゴリに移ります。よろしいですか？" },
-                    class: "rounded-md px-2.5 py-1 text-sm text-red-600 hover:bg-red-50 font-medium bg-transparent cursor-pointer" %>
+                    class: "rounded-md p-1.5 text-red-600 hover:bg-red-50 bg-transparent cursor-pointer" do %>
+                <span class="fmn-trash" aria-hidden="true"></span>
+              <% end %>
             <% end %>
           </div>
         </li>

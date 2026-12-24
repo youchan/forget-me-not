@@ -46,6 +46,15 @@
 .fmn-btn--primary:hover { background: var(--fmn-primary-hover); }
 .fmn-btn--danger { color: var(--fmn-danger); }
 .fmn-btn--danger:hover { background: #fef2f2; }
+.fmn-btn--icon { display: inline-flex; padding: .5rem; }
+
+/* ゴミ箱アイコン。色は文字色に合わせる（カテゴリ編集画面でも使う） */
+.fmn-trash {
+  display: block; width: 1.25rem; height: 1.25rem; background: currentColor;
+  --fmn-trash-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 6h18M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2M19 6l-1 14a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1L5 6M10 11v6M14 11v6'/%3E%3C/svg%3E");
+  -webkit-mask: var(--fmn-trash-image) center / contain no-repeat;
+  mask: var(--fmn-trash-image) center / contain no-repeat;
+}
 
 /* タグの絞り込みドロップダウン（タスクの下）と、右ペインで付いてるタグの表示 */
 #tag-filter-select { margin-bottom: 1rem; }

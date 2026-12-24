@@ -21,7 +21,7 @@ class TaskBoard < Funicular::Component
       current_parent_id: nil, # 左ペインに出す階層。nil はルート
       selected_id: nil,       # 右ペインで開いているタスク
       active_tag_id: nil,     # 絞り込み中のタグ（ドロップダウンなので1つだけ）
-      hide_done: false,
+      hide_done: true,        # 完了したものは初期表示では隠す。右上のチェックで出せる
       today: today_string
     }
   end
@@ -295,6 +295,12 @@ class TaskBoard < Funicular::Component
     tag_filter_matches?(task)
   end
 
+  # 一覧が空のときの文言。完了を隠しているせいで空なら、そうと分かるようにする
+  def empty_message(tasks, default)
+    hidden = state[:hide_done] && tasks.any? { |task| task["done"] == true && tag_filter_matches?(task) }
+    hidden ? "完了したものだけなので隠しています" : default
+  end
+
   def tag_filter_matches?(task)
     active = state[:active_tag_id]
     return true if active.nil?
@@ -366,7 +372,7 @@ class TaskBoard < Funicular::Component
                       on_submit: add_here(current_parent_id))
 
             if list.empty?
-              p(class: "fmn-empty") { "タスクがありません" }
+              p(class: "fmn-empty") { empty_message(t.children_of_id(current_parent_id), "タスクがありません") }
             else
               ul(class: "fmn-tree") do
                 list.each do |task|
@@ -538,13 +544,16 @@ class TaskBoard < Funicular::Component
       end
 
       div(class: "fmn-detail__actions") do
-        button(class: "fmn-btn fmn-btn--danger", onclick: confirm_delete(task)) { "削除" }
+        button(class: "fmn-btn fmn-btn--danger fmn-btn--icon", onclick: confirm_delete(task),
+               "aria-label": "削除", title: "削除") do
+          span(class: "fmn-trash", "aria-hidden": "true")
+        end
       end
 
       div(class: "fmn-detail__children") do
         h3(class: "fmn-detail__subheading") { "サブタスク" }
         if children.empty?
-          p(class: "fmn-empty fmn-empty--small") { "サブタスクはありません" }
+          p(class: "fmn-empty fmn-empty--small") { empty_message(t.children_of(task), "サブタスクはありません") }
         else
           ul(class: "fmn-tree") do
             children.each do |child|
