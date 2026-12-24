@@ -1,4 +1,6 @@
 class RegistrationsController < ApplicationController
+  before_action :require_sign_up_enabled
+
   def new
     redirect_to tasks_path if logged_in?
   end
@@ -72,5 +74,9 @@ class RegistrationsController < ApplicationController
       :type, :id, :rawId, :authenticatorAttachment,
       response: [ :attestationObject, :clientDataJSON, transports: [] ]
     )
+  end
+
+  def require_sign_up_enabled
+    raise ActionController::RoutingError, "Not Found" unless Rails.configuration.x.sign_up_enabled
   end
 end
