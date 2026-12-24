@@ -32,7 +32,7 @@ class SessionsController < ApplicationController
       return render json: { error: "ログインセッションが切れてもうた。最初からやり直してや" }, status: :unprocessable_content
     end
 
-    webauthn_credential = WebAuthn::Credential.from_get(params.require(:credential).permit!.to_h)
+    webauthn_credential = WebAuthn::Credential.from_get(credential_params.to_h)
     passkey = Passkey.find_by(external_id: webauthn_credential.id, user_id: authentication["user_id"])
 
     unless passkey
@@ -59,5 +59,14 @@ class SessionsController < ApplicationController
   def destroy
     reset_session
     redirect_to sign_in_path, notice: "ログアウトしたで"
+  end
+
+  private
+
+  def credential_params
+    params.require(:credential).permit(
+      :type, :id, :rawId, :authenticatorAttachment,
+      response: [ :authenticatorData, :clientDataJSON, :signature, :userHandle ]
+    )
   end
 end
