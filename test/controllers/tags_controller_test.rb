@@ -75,6 +75,25 @@ class TagsControllerTest < ActionDispatch::IntegrationTest
     assert_equal bike.id, response.parsed_body.last["category_id"]
   end
 
+  test "JSON で追加すると、作ったタグをカテゴリつきで返す" do
+    bike = @user.categories.create!(name: "バイク")
+
+    post tags_url(format: :json), params: { tag: { name: "CB50", category_id: bike.id } }, as: :json
+    assert_response :created
+    tag = bike.tags.sole
+    assert_equal({ "id" => tag.id, "name" => "CB50", "category_id" => bike.id, "category_name" => "バイク" },
+      response.parsed_body)
+  end
+
+  test "JSON で追加できなければ、理由を返す" do
+    create_tag(@user, "仕事")
+
+    post tags_url(format: :json), params: { tag: { name: "仕事", category_id: @user.default_category.id } }, as: :json
+    assert_response :unprocessable_content
+    assert_equal [ "そのタグはこのカテゴリにもうあるで" ], response.parsed_body["errors"]
+    assert_equal 1, @user.tags.count
+  end
+
   test "追加画面は、指定したカテゴリか選択中のカテゴリを選んでおく" do
     bike = @user.categories.create!(name: "バイク")
     home = @user.categories.create!(name: "おうち")

@@ -1,14 +1,14 @@
 # タグの管理（追加・名前変更・削除）。カテゴリ編集と同じ、ふつうの
 # Rails 画面。タグはカテゴリごとに分かれているので、一覧もカテゴリごとに出す。
 # GET /tags.json はタスク画面（Funicular）が絞り込みや付け外しに使う一覧で、
-# 全カテゴリ分をカテゴリの並び順で返す。
+# 全カテゴリ分をカテゴリの並び順で返す。POST /tags.json は同じ画面からの追加。
 class TagsController < ApplicationController
   before_action :require_login
   before_action :set_tag, only: %i[ edit update destroy ]
 
   def index
     @categories = current_user.categories.ordered
-    @tags_by_category = current_user.tags.ordered.group_by(&:category_id)
+    @tags_by_category = current_user.tags.ordered.includes(:category).group_by(&:category_id)
     respond_to do |format|
       format.html
       format.json
@@ -21,10 +21,15 @@ class TagsController < ApplicationController
 
   def create
     @tag = current_user.tags.new(tag_params)
-    if @tag.save
-      redirect_to tags_path, notice: "タグを追加したで"
-    else
-      render :new, status: :unprocessable_content
+    saved = @tag.save
+    respond_to do |format|
+      if saved
+        format.html { redirect_to tags_path, notice: "タグを追加したで" }
+        format.json { render :show, status: :created }
+      else
+        format.html { render :new, status: :unprocessable_content }
+        format.json { render json: { errors: @tag.errors.map(&:message) }, status: :unprocessable_content }
+      end
     end
   end
 

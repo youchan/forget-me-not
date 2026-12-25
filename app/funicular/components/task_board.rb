@@ -20,7 +20,7 @@ class TaskBoard < Funicular::Component
       error: nil,
       current_parent_id: nil, # 左ペインに出す階層。nil はルート
       selected_id: nil,       # 右ペインで開いているタスク
-      active_tag_id: nil,     # 絞り込み中のタグ（ドロップダウンなので1つだけ）
+      active_tag_id: nil,     # 絞り込み中のタグ（1つだけ）
       hide_done: true,        # 完了したものは初期表示では隠す。右上のチェックで出せる
       today: today_string
     }
@@ -42,12 +42,12 @@ class TaskBoard < Funicular::Component
   # ---------------------------------------------------------------
   # サーバーとのやり取り
   # ---------------------------------------------------------------
-  def load_tasks
+  def load_tasks(keep_error: false)
     category_id = Funicular.active_category_id
     query = category_id.empty? ? "" : "?category_id=#{category_id}"
     Funicular::HTTP.get("#{Funicular.mount_base_path}/tasks.json#{query}") do |response|
       if response.ok
-        patch(tasks: response.data, loading: false, error: nil)
+        patch(tasks: response.data, loading: false, error: keep_error ? state[:error] : nil)
       else
         patch(loading: false, error: response.error_message || "タスクを読み込めませんでした")
       end
@@ -106,7 +106,58 @@ class TaskBoard < Funicular::Component
     end
   end
 
+  # 付け外しを続けてクリックしても取りこぼさないよう、画面には先に反映しておき、
+  # 送信はタスクごとに1件ずつにする。送信中に変わったら、終わってから最新の状態を送り直す
+  def save_tag_ids(task_id, tag_ids)
+    @wanted_tag_ids ||= {}
+    sending = @wanted_tag_ids.key?(task_id)
+    @wanted_tag_ids[task_id] = tag_ids
+    patch(tasks: state[:tasks].map { |t| t["id"] == task_id ? t.merge("tag_ids" => tag_ids) : t })
+    send_tag_ids(task_id, tag_ids) unless sending
+  end
+
+  def send_tag_ids(task_id, tag_ids)
+    Funicular::HTTP.patch("#{Funicular.mount_base_path}/tasks/#{task_id}.json", { task: { tag_ids: tag_ids } }) do |response|
+      wanted = @wanted_tag_ids[task_id]
+      if response.ok && wanted != tag_ids
+        send_tag_ids(task_id, wanted)
+      else
+        @wanted_tag_ids.delete(task_id)
+        if response.ok
+          replace_task(response.data)
+        else
+          show_error(response, "タグを保存できませんでした")
+          load_tasks(keep_error: true) # 先に反映した分を、保存されている状態に戻す
+        end
+      end
+    end
+  end
+
+  # 新しいタグを作って、そのままタスクに付ける
+  def create_tag_for(task, name)
+    attrs = { name: name, category_id: task["category_id"] }
+    Funicular::HTTP.post("#{Funicular.mount_base_path}/tags.json", { tag: attrs }) do |response|
+      if response.ok
+        patch(tags: state[:tags] + [ response.data ], error: nil)
+        add_tag_to_task(task["id"], response.data["id"])
+        load_tags # 並び順をサーバーに揃える
+      else
+        show_error(response, "タグを追加できませんでした")
+      end
+    end
+  end
+
+  def add_tag_to_task(task_id, tag_id)
+    task = tree.find(task_id)
+    return unless task
+    current = task["tag_ids"] || []
+    save_tag_ids(task_id, current + [ tag_id ]) unless current.include?(tag_id)
+  end
+
   def replace_task(updated)
+    # タグの送信中にほかの項目の保存が返ってきても、クリック済みのタグを戻さない
+    wanted = @wanted_tag_ids && @wanted_tag_ids[updated["id"]]
+    updated = updated.merge("tag_ids" => wanted) if wanted
     patch(
       tasks: state[:tasks].map { |t| t["id"] == updated["id"] ? updated : t },
       error: nil
@@ -173,23 +224,27 @@ class TaskBoard < Funicular::Component
     patch(hide_done: !state[:hide_done])
   end
 
-  def handle_tag_filter_change(_event)
-    field = JS.document.getElementById("tag-filter-select")
-    raw = field ? field[:value].to_s : ""
-    patch(active_tag_id: raw.empty? ? nil : raw.to_i)
+  def clear_tag_filter
+    -> { patch(active_tag_id: nil) }
   end
 
-  # タグのバッジをクリック: そのタグで絞り込む。絞り込み中のタグなら解除する
+  # タグをクリック（上の一覧でも、行のバッジでも）: そのタグで絞り込む。絞り込み中のタグなら解除する
   def toggle_tag_filter(tag_id)
     -> { patch(active_tag_id: state[:active_tag_id] == tag_id ? nil : tag_id) }
   end
 
   # 右ペインでのタグの付け外し
-  def toggle_task_tag(task, tag_id)
+  def toggle_task_tag(task_id, tag_id)
     -> {
-      current = task["tag_ids"] || []
-      new_ids = current.include?(tag_id) ? current.reject { |id| id == tag_id } : current + [ tag_id ]
-      update_task(task["id"], tag_ids: new_ids)
+      task = tree.find(task_id)
+      if task
+        current = task["tag_ids"] || []
+        if current.include?(tag_id)
+          save_tag_ids(task_id, current.reject { |id| id == tag_id })
+        else
+          add_tag_to_task(task_id, tag_id)
+        end
+      end
     }
   end
 
@@ -253,15 +308,22 @@ class TaskBoard < Funicular::Component
     update_task(task["id"], memo: value.empty? ? nil : value)
   end
 
-  # タグ追加ドロップダウンで選んだら即そのタグを付けて、ドロップダウンは
-  # （選択肢が変わって再描画されるので）自然と「+ タグを追加」に戻る
-  def handle_add_tag(_event)
+  # 新しいタグの入力欄。同じ名前のタグがもうあれば、作らずにそれを付ける
+  def handle_new_tag_submit(event)
+    event.preventDefault
     task = tree.find(state[:selected_id])
     return unless task
-    raw = field_value(task, "add_tag")
-    return if raw.empty?
-    current = task["tag_ids"] || []
-    update_task(task["id"], tag_ids: current + [ raw.to_i ])
+    name = field_value(task, "new_tag")
+    return if name.empty?
+    existing = category_tags_for(task).find { |tg| tg["name"] == name }
+    if existing
+      add_tag_to_task(task["id"], existing["id"])
+    else
+      create_tag_for(task, name)
+    end
+    field = JS.document.getElementById(detail_field_id(task, "new_tag"))
+    field[:value] = ""
+    field.focus
   end
 
   # ---------------------------------------------------------------
@@ -460,19 +522,16 @@ class TaskBoard < Funicular::Component
   end
 
   # 「すぐ終わる/見積もりなし」などの分類バッジの代わりに、付いてるタグをバッジで出す。
-  # クリックするとそのタグで絞り込む。task を渡すとクリックで外せる（右ペインの詳細用）
-  def render_tag_badges(tags, task: nil)
-    tags.each do |tg|
-      if task
-        button(key: tg["id"], class: "fmn-badge fmn-badge--tag fmn-badge--removable",
-               onclick: toggle_task_tag(task, tg["id"]), title: "クリックで外す") { "#{tg["name"]} ×" }
-      else
-        active = state[:active_tag_id] == tg["id"]
-        button(key: tg["id"], class: "fmn-badge fmn-badge--tag fmn-badge--filter#{active ? " is-active" : ""}",
-               onclick: toggle_tag_filter(tg["id"]), "aria-pressed": active.to_s,
-               title: active ? "絞り込みを解除" : "「#{tg["name"]}」で絞り込む") { tg["name"] }
-      end
-    end
+  # クリックするとそのタグで絞り込む
+  def render_tag_badges(tags)
+    tags.each { |tg| render_filter_tag(tg) }
+  end
+
+  def render_filter_tag(tg)
+    active = state[:active_tag_id] == tg["id"]
+    button(key: tg["id"], class: "fmn-badge fmn-badge--tag fmn-badge--filter#{active ? " is-active" : ""}",
+           onclick: toggle_tag_filter(tg["id"]), "aria-pressed": active.to_s,
+           title: active ? "絞り込みを解除" : "「#{tg["name"]}」で絞り込む") { tg["name"] }
   end
 
   def render_detail(t, task)
@@ -482,7 +541,6 @@ class TaskBoard < Funicular::Component
     period = period_of(task)
     children = t.children_of(task).select { |child| visible?(t, child) }
     current_estimate = task["estimate_pomodoros"]
-    applied_tags = tags_for(task)
 
     div(class: "fmn-detail") do
       div(class: "fmn-detail__head") do
@@ -492,8 +550,9 @@ class TaskBoard < Funicular::Component
               class: "fmn-detail__title-input#{done ? " is-done" : ""}",
               value: task["title"], autocomplete: "off",
               onblur: :handle_title_blur, onkeydown: :handle_title_keydown)
-        render_tag_badges(applied_tags)
       end
+
+      render_tag_picker(task)
 
       div(class: "fmn-detail__fields") do
         div(class: "fmn-detail__field") do
@@ -543,26 +602,6 @@ class TaskBoard < Funicular::Component
         end
       end
 
-      # 付けられるのは、このタスクと同じカテゴリのタグだけ
-      category_tags = state[:tags].select { |tg| tg["category_id"] == task["category_id"] }
-      unless category_tags.empty?
-        div(class: "fmn-detail__tags") do
-          h3(class: "fmn-detail__subheading") { "タグ" }
-          applied_ids = applied_tags.map { |tg| tg["id"] }
-          unless applied_tags.empty?
-            div(class: "fmn-tag-badges") { render_tag_badges(applied_tags, task: task) }
-          end
-          available = category_tags.reject { |tg| applied_ids.include?(tg["id"]) }
-          unless available.empty?
-            tag("select", id: detail_field_id(task, "add_tag"), class: "fmn-detail__input",
-                onchange: :handle_add_tag) do
-              option(value: "", selected: true) { "+ タグを追加" }
-              available.each { |tg| option(value: tg["id"].to_s) { tg["name"] } }
-            end
-          end
-        end
-      end
-
       div(class: "fmn-detail__actions") do
         button(class: "fmn-btn fmn-btn--danger fmn-btn--icon", onclick: confirm_delete(task),
                "aria-label": "削除", title: "削除") do
@@ -592,27 +631,47 @@ class TaskBoard < Funicular::Component
     end
   end
 
-  # タグの絞り込み。前はここに分類ごとの件数サマリーを出してたが、タグでの
-  # 絞り込みに置き換えた。タグが増えても乱雑にならないようドロップダウンにしている。
-  # 見ているカテゴリのタグだけを出し、「すべて」のときはカテゴリごとに見出しで分ける
-  def render_tag_filter
-    groups = filter_tag_groups
-    return if groups.empty?
-    tag("select", id: "tag-filter-select", class: "fmn-detail__input", onchange: :handle_tag_filter_change) do
-      option(value: "", selected: state[:active_tag_id].nil?) { "すべてのタグ" }
-      if Funicular.active_category_id.empty?
-        groups.each do |tags|
-          tag("optgroup", label: tags.first["category_name"]) { render_tag_options(tags) }
-        end
-      else
-        groups.each { |tags| render_tag_options(tags) }
+  # 右ペインのタグ。付けられるタグ（このタスクと同じカテゴリのもの）を全部並べて、
+  # クリックで付け外しする。一覧にないタグは、その場で作って付けられる
+  def render_tag_picker(task)
+    applied_ids = task["tag_ids"] || []
+    div(key: "tags-#{task["id"]}", class: "fmn-tags", role: "group", "aria-label": "タグ") do
+      category_tags_for(task).each do |tg|
+        applied = applied_ids.include?(tg["id"])
+        button(key: tg["id"], type: "button",
+               class: "fmn-badge fmn-badge--tag fmn-badge--filter#{applied ? " is-active" : ""}",
+               onclick: toggle_task_tag(task["id"], tg["id"]), "aria-pressed": applied.to_s,
+               title: applied ? "クリックで外す" : "クリックで付ける") { tg["name"] }
+      end
+      form(key: "new", class: "fmn-new-tag", onsubmit: :handle_new_tag_submit) do
+        input(type: "text", id: detail_field_id(task, "new_tag"), class: "fmn-new-tag__name",
+              placeholder: "+ 新しいタグ", autocomplete: "off", "aria-label": "新しいタグ")
+        button(type: "submit", class: "fmn-new-tag__submit") { "追加" }
       end
     end
   end
 
-  def render_tag_options(tags)
-    tags.each do |tg|
-      option(value: tg["id"].to_s, selected: state[:active_tag_id] == tg["id"]) { tg["name"] }
+  # タグの絞り込み。タグを一覧で並べて、クリックで選ぶ。
+  # 見ているカテゴリのタグだけを出し、「すべて」のときはカテゴリごとに行を分ける
+  def render_tag_filter
+    groups = filter_tag_groups
+    return if groups.empty?
+    all = state[:active_tag_id].nil?
+    show_category = Funicular.active_category_id.empty?
+    div(class: "fmn-tag-filter", role: "group", "aria-label": "タグで絞り込む") do
+      div(key: "all", class: "fmn-tags") do
+        button(class: "fmn-badge fmn-badge--tag fmn-badge--filter#{all ? " is-active" : ""}",
+               onclick: clear_tag_filter, "aria-pressed": all.to_s) { "すべてのタグ" }
+        groups.first.each { |tg| render_filter_tag(tg) } unless show_category
+      end
+      if show_category
+        groups.each do |tags|
+          div(key: tags.first["category_id"], class: "fmn-tags") do
+            span(class: "fmn-tags__category") { tags.first["category_name"] }
+            tags.each { |tg| render_filter_tag(tg) }
+          end
+        end
+      end
     end
   end
 
@@ -629,6 +688,10 @@ class TaskBoard < Funicular::Component
       end
     end
     groups
+  end
+
+  def category_tags_for(task)
+    state[:tags].select { |tg| tg["category_id"] == task["category_id"] }
   end
 
   def tags_for(task)

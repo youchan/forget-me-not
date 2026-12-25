@@ -56,11 +56,23 @@
   mask: var(--fmn-trash-image) center / contain no-repeat;
 }
 
-/* タグの絞り込みドロップダウン（タスクの下）と、右ペインで付いてるタグの表示 */
-#tag-filter-select { margin-bottom: 1rem; }
-.fmn-tag-badges { display: flex; gap: .4rem; flex-wrap: wrap; margin-bottom: .5rem; }
-.fmn-badge--removable { cursor: pointer; }
-.fmn-badge--removable:hover { background: #e5e7eb; }
+/* タグの一覧（上の絞り込みと、右ペインの付け外し）。クリックで選ぶ */
+.fmn-tag-filter { display: grid; gap: .5rem; margin: .75rem 0 1.25rem; }
+.fmn-tags { display: flex; align-items: center; gap: .4rem; flex-wrap: wrap; }
+.fmn-tags .fmn-badge { padding: .3rem .75rem; font-size: .8125rem; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+.fmn-tags__category { min-width: 4rem; font-size: .8125rem; color: var(--fmn-muted); }
+.fmn-new-tag { display: inline-flex; align-items: center; gap: .25rem; }
+.fmn-new-tag__name {
+  width: 8rem; padding: .2rem .75rem; border: 1px dashed #9ca3af; border-radius: 999px;
+  font: inherit; font-size: .8125rem; background: #fff;
+}
+.fmn-new-tag__name:focus { outline: 2px solid var(--fmn-primary); outline-offset: -1px; }
+.fmn-new-tag__submit {
+  padding: .2rem .5rem; border: none; border-radius: .375rem; background: none; cursor: pointer;
+  font: inherit; font-size: .8125rem; font-weight: 500; color: var(--fmn-primary);
+}
+.fmn-new-tag__submit:hover { background: var(--fmn-soft); }
+.fmn-new-tag__name:placeholder-shown + .fmn-new-tag__submit { display: none; }
 
 /* 2ペイン・ドリルダウン */
 .fmn-panes { display: flex; gap: 1.5rem; align-items: flex-start; }
@@ -144,7 +156,6 @@
 .fmn-detail__meta { display: flex; gap: .75rem; flex-wrap: wrap; font-size: .875rem; color: var(--fmn-muted); }
 .fmn-detail__meta .is-today { color: var(--fmn-split); font-weight: 600; }
 .fmn-detail__meta .is-overdue { color: var(--fmn-danger); font-weight: 600; }
-.fmn-detail__tags { padding-top: .75rem; border-top: 1px solid var(--fmn-line); }
 .fmn-detail__actions { display: flex; gap: .5rem; }
 .fmn-detail__children { margin-top: .5rem; padding-top: 1rem; border-top: 1px solid var(--fmn-line); }
 .fmn-detail__subheading { margin: 0 0 .5rem; font-size: .9375rem; font-weight: 600; color: var(--fmn-muted); }
@@ -154,6 +165,7 @@
 
 @media (max-width: 800px) {
   .fmn-panes { flex-direction: column; }
+  .fmn-pane { flex: none; width: 100%; }
   .fmn-pane--list { max-width: none; }
 }
 
