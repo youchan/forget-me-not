@@ -38,6 +38,13 @@ class TasksControllerTest < ActionDispatch::IntegrationTest
     assert_equal root.id, response.parsed_body["parent_id"]
   end
 
+  test "タグを付けてタスクを作れる" do
+    tag = @user.tags.create!(name: "買い物")
+    post tasks_url(format: :json), params: { task: { title: "牛乳", tag_ids: [ tag.id ] } }, as: :json
+    assert_response :created
+    assert_equal [ tag.id ], response.parsed_body["tag_ids"]
+  end
+
   test "バリデーションエラーはメッセージの配列で返す" do
     post tasks_url(format: :json), params: { task: { title: "" } }, as: :json
     assert_response :unprocessable_content
