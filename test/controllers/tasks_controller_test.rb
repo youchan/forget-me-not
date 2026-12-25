@@ -27,7 +27,7 @@ class TasksControllerTest < ActionDispatch::IntegrationTest
     assert_response :success
     titles = response.parsed_body.map { |t| t["title"] }
     assert_equal [ mine.title ], titles
-    assert_equal %w[ id parent_id position title estimate_pomodoros starts_on due_on completed_at done memo tag_ids created_at updated_at ].sort,
+    assert_equal %w[ id parent_id category_id position title estimate_pomodoros starts_on due_on completed_at done memo tag_ids created_at updated_at ].sort,
                  response.parsed_body.first.keys.sort
   end
 
@@ -39,7 +39,7 @@ class TasksControllerTest < ActionDispatch::IntegrationTest
   end
 
   test "タグを付けてタスクを作れる" do
-    tag = @user.tags.create!(name: "買い物")
+    tag = create_tag(@user, "買い物")
     post tasks_url(format: :json), params: { task: { title: "牛乳", tag_ids: [ tag.id ] } }, as: :json
     assert_response :created
     assert_equal [ tag.id ], response.parsed_body["tag_ids"]

@@ -14,7 +14,7 @@ curl -sS --fail-with-body -G https://sweet-programming.net/forget-me-not/api/tas
   -d done=false
 ```
 
-- `tag`: タグ名。省くとすべてのタスク。存在しないタグなら空の配列が返る
+- `tag`: タグ名。省くとすべてのタスク。存在しないタグなら空の配列が返る。タグはカテゴリごとに分かれているので、同じ名前のタグが複数のカテゴリにあれば全部返る（`category` で見分ける）
 - `done`: `false` で未完了、`true` で完了のみ。省くと両方
 - `memo` に詳細、`parent_title` に親タスク名が入る
 - 401 ならトークンが未設定か無効。トークンの値を表示したり、コミットしたりしない

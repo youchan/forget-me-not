@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_24_130000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_25_120000) do
   create_table "api_tokens", force: :cascade do |t|
     t.integer "user_id", null: false
     t.string "name", null: false
@@ -61,7 +61,9 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_24_130000) do
     t.integer "user_id", null: false
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
-    t.index ["user_id", "name"], name: "index_tags_on_user_id_and_name", unique: true
+    t.integer "category_id", null: false
+    t.index ["category_id", "name"], name: "index_tags_on_category_id_and_name", unique: true
+    t.index ["category_id"], name: "index_tags_on_category_id"
     t.index ["user_id"], name: "index_tags_on_user_id"
   end
 
@@ -98,6 +100,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_24_130000) do
   add_foreign_key "passkeys", "users"
   add_foreign_key "taggings", "tags"
   add_foreign_key "taggings", "tasks"
+  add_foreign_key "tags", "categories"
   add_foreign_key "tags", "users"
   add_foreign_key "tasks", "categories"
   add_foreign_key "tasks", "tasks", column: "parent_id"

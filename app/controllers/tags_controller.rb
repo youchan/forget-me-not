@@ -1,20 +1,22 @@
 # タグの管理（追加・名前変更・削除）。カテゴリ編集と同じ、ふつうの
-# Rails 画面。GET /tags.json はタスク画面（Funicular）が絞り込みチップを
-# 出すために読む一覧。
+# Rails 画面。タグはカテゴリごとに分かれているので、一覧もカテゴリごとに出す。
+# GET /tags.json はタスク画面（Funicular）が絞り込みや付け外しに使う一覧で、
+# 全カテゴリ分をカテゴリの並び順で返す。
 class TagsController < ApplicationController
   before_action :require_login
   before_action :set_tag, only: %i[ edit update destroy ]
 
   def index
-    @tags = current_user.tags.ordered
+    @categories = current_user.categories.ordered
+    @tags_by_category = current_user.tags.ordered.group_by(&:category_id)
     respond_to do |format|
       format.html
-      format.json { render json: @tags.as_json(only: %i[ id name ]) }
+      format.json
     end
   end
 
   def new
-    @tag = current_user.tags.new
+    @tag = current_user.tags.new(category: initial_category)
   end
 
   def create
@@ -47,7 +49,13 @@ class TagsController < ApplicationController
       @tag = current_user.tags.find(params.expect(:id))
     end
 
+    # 一覧の「+ 追加」を押したカテゴリ、なければヘッダーで選んでいるカテゴリ
+    def initial_category
+      current_user.categories.find_by(id: params[:category_id].presence || active_category_id) ||
+        current_user.default_category
+    end
+
     def tag_params
-      params.expect(tag: [ :name ])
+      params.expect(tag: [ :name, :category_id ])
     end
 end

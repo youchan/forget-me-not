@@ -4,7 +4,7 @@ class Api::TasksControllerTest < ActionDispatch::IntegrationTest
   setup do
     @user = create_user
     @api_token = @user.api_tokens.create!(name: "test")
-    @tag = @user.tags.create!(name: "forget-me-not")
+    @tag = create_tag(@user, "forget-me-not")
   end
 
   test "トークンがない・違う・無効にした時は 401" do
@@ -32,10 +32,10 @@ class Api::TasksControllerTest < ActionDispatch::IntegrationTest
 
   test "自分のタスクだけを、タグ名やカテゴリ名つきで返す" do
     parent = @user.tasks.create!(title: "親")
-    other_tag = @user.tags.create!(name: "緊急")
+    other_tag = create_tag(@user, "緊急")
     @user.tasks.create!(title: "子", parent: parent, memo: "詳細", tags: [ @tag, other_tag ])
     stranger = create_user
-    stranger.tasks.create!(title: "他人の", tags: [ stranger.tags.create!(name: "forget-me-not") ])
+    stranger.tasks.create!(title: "他人の", tags: [ create_tag(stranger, "forget-me-not") ])
 
     get api_tasks_url(tag: "forget-me-not"), headers: bearer
     assert_response :success
@@ -58,6 +58,14 @@ class Api::TasksControllerTest < ActionDispatch::IntegrationTest
 
     get api_tasks_url(done: "no"), headers: bearer
     assert_response :bad_request
+  end
+
+  test "同じ名前のタグが複数のカテゴリにあれば、どちらのタスクも返す" do
+    bike = @user.categories.create!(name: "バイク")
+    @user.tasks.create!(title: "既定の", tags: [ @tag ])
+    @user.tasks.create!(title: "バイクの", category: bike, tags: [ create_tag(@user, "forget-me-not", bike) ])
+
+    assert_equal %w[ 既定の バイクの ].sort, titles(tag: "forget-me-not").sort
   end
 
   test "存在しないタグなら空の配列" do
