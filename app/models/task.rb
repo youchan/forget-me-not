@@ -26,9 +26,11 @@ class Task < ApplicationRecord
   validate :parent_not_self_or_descendant
   validate :category_owned_by_same_user
   validate :tags_owned_by_same_user
+  validate :tags_in_same_category
 
   before_validation :assign_category
   before_save :append_to_siblings, if: -> { new_record? || will_save_change_to_parent_id? }
+  before_save :carry_tags_to_new_category, if: :moving_category?
 
   scope :roots, -> { where(parent_id: nil) }
   scope :ordered, -> { order(:position, :id) }
@@ -79,6 +81,25 @@ class Task < ApplicationRecord
   def tags_owned_by_same_user
     return if tags.empty?
     errors.add(:tags, "タグが見つからんで") if tags.any? { |t| t.user_id != user_id }
+  end
+
+  # タグはカテゴリごとに分かれているので、別のカテゴリのタグは付けられない。
+  # カテゴリを移すときは、付いているタグも保存時に移動先のものへ替わる
+  def tags_in_same_category
+    return if tags.empty? || moving_category?
+    errors.add(:tags, "別のカテゴリのタグは付けられへんで") if tags.any? { |t| t.category_id != category_id }
+  end
+
+  def moving_category?
+    persisted? && will_save_change_to_category_id?
+  end
+
+  # 移動先のカテゴリにある同じ名前のタグに付け替える。なければ作る
+  def carry_tags_to_new_category
+    return if tags.all? { |t| t.category_id == category_id }
+    self.tags = tags.map { |t|
+      category.tags.find_or_create_by!(name: t.name) { |tag| tag.user_id = user_id }
+    }.uniq
   end
 
   # サブタスクは常に親と同じカテゴリにする（カテゴリはルートタスクで選ぶもの）。

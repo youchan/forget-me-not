@@ -7,6 +7,7 @@
 class Category < ApplicationRecord
   belongs_to :user
   has_many :tasks
+  has_many :tags
 
   validates :name, presence: { message: "名前を入れてや" },
             uniqueness: { scope: :user_id, message: "そのカテゴリはもうあるで" }
@@ -14,7 +15,7 @@ class Category < ApplicationRecord
 
   before_validation :append_to_siblings, on: :create
   before_destroy :forbid_destroying_default
-  before_destroy :move_tasks_to_default_category
+  before_destroy :move_tasks_and_tags_to_default_category
 
   scope :ordered, -> { order(:position, :id) }
 
@@ -31,7 +32,9 @@ class Category < ApplicationRecord
     throw :abort
   end
 
-  def move_tasks_to_default_category
-    tasks.update_all(category_id: user.default_category.id)
+  def move_tasks_and_tags_to_default_category
+    default = user.default_category
+    tasks.update_all(category_id: default.id)
+    tags.to_a.each { |tag| tag.move_to_category!(default) }
   end
 end

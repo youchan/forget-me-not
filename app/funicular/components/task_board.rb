@@ -15,7 +15,7 @@ class TaskBoard < Funicular::Component
   def initialize_state
     {
       tasks: [],
-      tags: [],               # ユーザーの全タグ（{"id"=>, "name"=>}）。絞り込みチップと付け外しに使う
+      tags: [],               # ユーザーの全タグ（{"id"=>, "name"=>, "category_id"=>, "category_name"=>}）。カテゴリの並び順
       loading: true,
       error: nil,
       current_parent_id: nil, # 左ペインに出す階層。nil はルート
@@ -62,11 +62,19 @@ class TaskBoard < Funicular::Component
 
   # ルートタスクは今見ているカテゴリに入る。サブタスクはどのみちサーバー側で
   # 親と同じカテゴリに揃えられるので、category_id を渡しておいて問題ない。
-  # タグで絞り込み中なら、作った直後に一覧から消えないようそのタグを付ける
+  # タグで絞り込み中なら、作った直後に一覧から消えないようそのタグを付ける。
+  # タグは同じカテゴリのタスクにしか付けられないので、「すべて」を見ているときの
+  # ルートタスクはタグのカテゴリに入れ、別カテゴリの親の下ではタグを付けない
   def create_task(attrs)
     category_id = Funicular.active_category_id
-    attrs = attrs.merge(category_id: category_id.empty? ? nil : category_id)
-    attrs = attrs.merge(tag_ids: [ state[:active_tag_id] ]) if state[:active_tag_id]
+    category_id = category_id.empty? ? nil : category_id.to_i
+    active_tag = state[:tags].find { |tg| tg["id"] == state[:active_tag_id] }
+    if active_tag
+      parent = attrs[:parent_id] ? tree.find(attrs[:parent_id]) : nil
+      category_id = parent ? parent["category_id"] : active_tag["category_id"]
+      attrs = attrs.merge(tag_ids: [ active_tag["id"] ]) if category_id == active_tag["category_id"]
+    end
+    attrs = attrs.merge(category_id: category_id)
     Funicular::HTTP.post("#{Funicular.mount_base_path}/tasks.json", { task: attrs }) do |response|
       if response.ok
         patch(tasks: state[:tasks] + [ response.data ], error: nil)
@@ -535,14 +543,16 @@ class TaskBoard < Funicular::Component
         end
       end
 
-      unless state[:tags].empty?
+      # 付けられるのは、このタスクと同じカテゴリのタグだけ
+      category_tags = state[:tags].select { |tg| tg["category_id"] == task["category_id"] }
+      unless category_tags.empty?
         div(class: "fmn-detail__tags") do
           h3(class: "fmn-detail__subheading") { "タグ" }
           applied_ids = applied_tags.map { |tg| tg["id"] }
           unless applied_tags.empty?
             div(class: "fmn-tag-badges") { render_tag_badges(applied_tags, task: task) }
           end
-          available = state[:tags].reject { |tg| applied_ids.include?(tg["id"]) }
+          available = category_tags.reject { |tg| applied_ids.include?(tg["id"]) }
           unless available.empty?
             tag("select", id: detail_field_id(task, "add_tag"), class: "fmn-detail__input",
                 onchange: :handle_add_tag) do
@@ -583,15 +593,42 @@ class TaskBoard < Funicular::Component
   end
 
   # タグの絞り込み。前はここに分類ごとの件数サマリーを出してたが、タグでの
-  # 絞り込みに置き換えた。タグが増えても乱雑にならないようドロップダウンにしている
+  # 絞り込みに置き換えた。タグが増えても乱雑にならないようドロップダウンにしている。
+  # 見ているカテゴリのタグだけを出し、「すべて」のときはカテゴリごとに見出しで分ける
   def render_tag_filter
-    return if state[:tags].empty?
+    groups = filter_tag_groups
+    return if groups.empty?
     tag("select", id: "tag-filter-select", class: "fmn-detail__input", onchange: :handle_tag_filter_change) do
       option(value: "", selected: state[:active_tag_id].nil?) { "すべてのタグ" }
-      state[:tags].each do |tg|
-        option(value: tg["id"].to_s, selected: state[:active_tag_id] == tg["id"]) { tg["name"] }
+      if Funicular.active_category_id.empty?
+        groups.each do |tags|
+          tag("optgroup", label: tags.first["category_name"]) { render_tag_options(tags) }
+        end
+      else
+        groups.each { |tags| render_tag_options(tags) }
       end
     end
+  end
+
+  def render_tag_options(tags)
+    tags.each do |tg|
+      option(value: tg["id"].to_s, selected: state[:active_tag_id] == tg["id"]) { tg["name"] }
+    end
+  end
+
+  # 絞り込みに出すタグを、カテゴリごとの配列にして返す（カテゴリの並び順）
+  def filter_tag_groups
+    category_id = Funicular.active_category_id
+    groups = []
+    state[:tags].each do |tg|
+      next unless category_id.empty? || tg["category_id"].to_s == category_id
+      if groups.empty? || groups.last.first["category_id"] != tg["category_id"]
+        groups << [ tg ]
+      else
+        groups.last << tg
+      end
+    end
+    groups
   end
 
   def tags_for(task)

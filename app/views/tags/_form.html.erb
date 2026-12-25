@@ -1,7 +1,7 @@
 <%= form_with model: tag, class: "space-y-5" do |f| %>
   <% if tag.errors.any? %>
     <p class="py-2 px-3 bg-red-50 mb-2 text-red-600 font-medium rounded-md">
-      <%= tag.errors.full_messages.join("、") %>
+      <%= tag.errors.map(&:message).join("、") %>
     </p>
   <% end %>
 
@@ -9,6 +9,17 @@
     <%= f.label :name, "タグ名", class: "block font-medium mb-1" %>
     <%= f.text_field :name, autofocus: true,
           class: "block shadow-sm rounded-md border border-gray-400 outline-none px-3 py-2 w-full" %>
+  </div>
+
+  <div>
+    <%= f.label :category_id, "カテゴリ", class: "block font-medium mb-1" %>
+    <% in_use = tag.persisted? && tag.taggings.exists? %>
+    <%= f.collection_select :category_id, current_user.categories.ordered, :id, :name, {},
+          disabled: in_use,
+          class: "block shadow-sm rounded-md border border-gray-400 outline-none px-3 py-2 w-full disabled:bg-gray-100 disabled:text-gray-500" %>
+    <% if in_use %>
+      <p class="mt-1 text-sm text-gray-500">タスクに付いているタグのカテゴリは変えられません。</p>
+    <% end %>
   </div>
 
   <div class="flex gap-2">

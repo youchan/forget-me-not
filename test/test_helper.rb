@@ -11,6 +11,10 @@ module ActiveSupport
     def create_user(email = "user#{SecureRandom.hex(4)}@example.com")
       User.create!(email: email, webauthn_id: SecureRandom.hex(16))
     end
+
+    def create_tag(user, name, category = user.default_category)
+      user.tags.create!(name: name, category: category)
+    end
   end
 end
 
