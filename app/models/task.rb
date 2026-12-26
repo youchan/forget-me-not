@@ -31,6 +31,7 @@ class Task < ApplicationRecord
   before_validation :assign_category
   before_save :append_to_siblings, if: -> { new_record? || will_save_change_to_parent_id? }
   before_save :carry_tags_to_new_category, if: :moving_category?
+  after_update :move_children_to_same_category, if: :saved_change_to_category_id?
 
   scope :roots, -> { where(parent_id: nil) }
   scope :ordered, -> { order(:position, :id) }
@@ -69,8 +70,8 @@ class Task < ApplicationRecord
   end
 
   def parent_owned_by_same_user
-    return unless parent
-    errors.add(:parent, "親タスクが見つからんで") if parent.user_id != user_id
+    return if parent_id.nil? && parent.nil?
+    errors.add(:parent, "親タスクが見つからんで") if parent.nil? || parent.user_id != user_id
   end
 
   def category_owned_by_same_user
@@ -100,6 +101,12 @@ class Task < ApplicationRecord
     self.tags = tags.map { |t|
       category.tags.find_or_create_by!(name: t.name) { |tag| tag.user_id = user_id }
     }.uniq
+  end
+
+  # カテゴリが変わったら、サブタスクも孫まで順に同じカテゴリへ移す（タグの付け替えも同じ）。
+  # カテゴリは保存時に assign_category が親に揃える
+  def move_children_to_same_category
+    Task.where(parent_id: id).where.not(category_id: category_id).find_each(&:save!)
   end
 
   # サブタスクは常に親と同じカテゴリにする（カテゴリはルートタスクで選ぶもの）。

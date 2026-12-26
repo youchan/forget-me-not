@@ -38,6 +38,31 @@ class TasksControllerTest < ActionDispatch::IntegrationTest
     assert_equal root.id, response.parsed_body["parent_id"]
   end
 
+  test "親を付け替えられて、null で一番上の階層に戻せる" do
+    parent = @user.tasks.create!(title: "親")
+    task = @user.tasks.create!(title: "t")
+
+    patch task_url(task, format: :json), params: { task: { parent_id: parent.id } }, as: :json
+    assert_response :success
+    assert_equal parent.id, response.parsed_body["parent_id"]
+
+    patch task_url(task, format: :json), params: { task: { parent_id: nil } }, as: :json
+    assert_response :success
+    assert_nil response.parsed_body["parent_id"]
+  end
+
+  test "もう消えたタスクや他人のタスクの下には移せない" do
+    task = @user.tasks.create!(title: "t")
+    gone = @user.tasks.create!(title: "消えた").destroy!
+    other = create_user.tasks.create!(title: "他人の")
+
+    [ gone, other ].each do |parent|
+      patch task_url(task, format: :json), params: { task: { parent_id: parent.id } }, as: :json
+      assert_response :unprocessable_content
+      assert_includes response.parsed_body["errors"], "親タスクが見つからんで"
+    end
+  end
+
   test "タグを付けてタスクを作れる" do
     tag = create_tag(@user, "買い物")
     post tasks_url(format: :json), params: { task: { title: "牛乳", tag_ids: [ tag.id ] } }, as: :json
