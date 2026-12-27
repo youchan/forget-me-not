@@ -45,6 +45,25 @@ class TaskTest < ActiveSupport::TestCase
     assert_not root.update(parent: root)
   end
 
+  test "別のカテゴリの親に移すと、サブタスクのカテゴリとタグも孫まで揃う" do
+    work = @user.categories.create!(name: "仕事")
+    home = @user.categories.create!(name: "家")
+    tag = create_tag(@user, "急ぎ", work)
+    destination = @user.tasks.create!(title: "移動先", category: home)
+    moved = @user.tasks.create!(title: "親", category: work)
+    child = @user.tasks.create!(title: "子", parent: moved, tags: [ tag ])
+    grandchild = @user.tasks.create!(title: "孫", parent: child, tags: [ tag ])
+    positions = [ child.position, grandchild.position ]
+
+    Task.find(moved.id).update!(parent_id: destination.id)
+
+    [ moved, child, grandchild ].each { |t| assert_equal home, t.reload.category }
+    home_tag = home.tags.find_by!(name: "急ぎ")
+    assert_equal [ home_tag ], child.tags.to_a
+    assert_equal [ home_tag ], grandchild.tags.to_a
+    assert_equal positions, [ child.position, grandchild.position ]
+  end
+
   test "他人のタスクの下には作れない" do
     other = create_user.tasks.create!(title: "他人の")
     task = @user.tasks.new(title: "私の", parent: other)

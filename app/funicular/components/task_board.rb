@@ -106,6 +106,25 @@ class TaskBoard < Funicular::Component
     end
   end
 
+  # 親を付け替える（parent_id が nil なら一番上の階層へ）。
+  # 終わったら移動先の階層を開いて、動かしたタスクを見失わないようにする
+  def move_task(task_id, parent_id)
+    old_category_id = tree.find(task_id)["category_id"]
+    Funicular::HTTP.patch("#{Funicular.mount_base_path}/tasks/#{task_id}.json", { task: { parent_id: parent_id } }) do |response|
+      if response.ok
+        replace_task(response.data)
+        patch(current_parent_id: parent_id) if state[:selected_id] == task_id
+        # 別のカテゴリへ移ると、サブタスクのカテゴリとタグもサーバー側で変わっている
+        if response.data["category_id"] != old_category_id
+          load_tags
+          load_tasks
+        end
+      else
+        show_error(response, "移動できませんでした")
+      end
+    end
+  end
+
   # 付け外しを続けてクリックしても取りこぼさないよう、画面には先に反映しておき、
   # 送信はタスクごとに1件ずつにする。送信中に変わったら、終わってから最新の状態を送り直す
   def save_tag_ids(task_id, tag_ids)
@@ -245,6 +264,18 @@ class TaskBoard < Funicular::Component
           add_tag_to_task(task_id, tag_id)
         end
       end
+    }
+  end
+
+  def move_selected(task_id)
+    ->(parent_id) { move_task(task_id, parent_id) }
+  end
+
+  def parent_candidates_for(task_id)
+    -> {
+      t = tree
+      task = t.find(task_id)
+      task ? t.parent_candidates(task) : []
     }
   end
 
@@ -553,6 +584,15 @@ class TaskBoard < Funicular::Component
       end
 
       render_tag_picker(task)
+
+      parent = task["parent_id"] && t.find(task["parent_id"])
+      component(ParentPicker,
+                key: "parent-#{task["id"]}",
+                preserve: true,
+                field_id: detail_field_id(task, "parent"),
+                current_path: parent ? t.path_of(parent) : nil,
+                candidates: parent_candidates_for(task["id"]),
+                on_select: move_selected(task["id"]))
 
       div(class: "fmn-detail__fields") do
         div(class: "fmn-detail__field") do

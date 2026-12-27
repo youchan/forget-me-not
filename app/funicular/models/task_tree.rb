@@ -102,7 +102,35 @@ class TaskTree
     ids
   end
 
+  # 根からのタイトルをつないだ「引っ越し › 荷造り」のような表記
+  def path_of(task)
+    titles = []
+    current = task
+    while current
+      titles.unshift(current["title"])
+      current = current["parent_id"] && find(current["parent_id"])
+    end
+    titles.join(" › ")
+  end
+
+  # task の親にできるタスクを [id, path] の配列にして、木の並び順で返す。
+  # 自分と子孫、今の親、完了したものは除く
+  def parent_candidates(task)
+    result = []
+    collect_parent_candidates(roots, nil, task, result)
+    result
+  end
+
   private
+
+  def collect_parent_candidates(tasks, parent_path, moving, result)
+    tasks.each do |t|
+      next if t["id"] == moving["id"]
+      path = parent_path ? "#{parent_path} › #{t["title"]}" : t["title"]
+      result << [ t["id"], path ] unless done?(t) || t["id"] == moving["parent_id"]
+      collect_parent_candidates(children_of(t), path, moving, result)
+    end
+  end
 
   def compare_position(a, b)
     cmp = a["position"].to_i <=> b["position"].to_i
