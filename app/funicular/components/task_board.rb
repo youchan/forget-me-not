@@ -16,6 +16,7 @@ class TaskBoard < Funicular::Component
     {
       tasks: [],
       tags: [],               # ユーザーの全タグ（{"id"=>, "name"=>, "category_id"=>, "category_name"=>}）。カテゴリの並び順
+      categories: [],         # ユーザーの全カテゴリ（{"id"=>, "name"=>}）。並び順
       loading: true,
       error: nil,
       current_parent_id: nil, # 左ペインに出す階層。nil はルート
@@ -29,6 +30,7 @@ class TaskBoard < Funicular::Component
   def component_mounted
     load_tasks
     load_tags
+    load_categories
   end
 
   # PicoRuby の Time には month が無いので、日付はブラウザの Date から取る
@@ -57,6 +59,12 @@ class TaskBoard < Funicular::Component
   def load_tags
     Funicular::HTTP.get("#{Funicular.mount_base_path}/tags.json") do |response|
       patch(tags: response.data) if response.ok
+    end
+  end
+
+  def load_categories
+    Funicular::HTTP.get("#{Funicular.mount_base_path}/categories.json") do |response|
+      patch(categories: response.data) if response.ok
     end
   end
 
@@ -111,20 +119,35 @@ class TaskBoard < Funicular::Component
   # 親を付け替える（parent_id が nil なら一番上の階層へ）。
   # 終わったら移動先の階層を開いて、動かしたタスクを見失わないようにする
   def move_task(task_id, parent_id)
-    old_category_id = tree.find(task_id)["category_id"]
     Funicular::HTTP.patch("#{Funicular.mount_base_path}/tasks/#{task_id}.json", { task: { parent_id: parent_id } }) do |response|
       if response.ok
         replace_task(response.data)
         patch(current_parent_id: parent_id) if state[:selected_id] == task_id
-        # 別のカテゴリへ移ると、サブタスクのカテゴリとタグもサーバー側で変わっている
-        if response.data["category_id"] != old_category_id
-          load_tags
-          load_tasks
-        end
       else
         show_error(response, "移動できませんでした")
       end
     end
+  end
+
+  # ルートタスクのカテゴリを変える。サブタスクのカテゴリとタグもサーバー側で変わるので、
+  # 全部読み直す。1つのカテゴリだけを見ているときは、移したタスクは一覧から消える
+  def change_category(task_id, category_id)
+    Funicular::HTTP.patch("#{Funicular.mount_base_path}/tasks/#{task_id}.json", { task: { category_id: category_id } }) do |response|
+      if response.ok
+        load_tags
+        load_tasks
+      else
+        show_error(response, "カテゴリを変えられませんでした")
+        reset_category_field(task_id)
+      end
+    end
+  end
+
+  # 状態は変わっていないので再描画では戻らない。選択欄を保存されているカテゴリに直接戻す
+  def reset_category_field(task_id)
+    task = tree.find(task_id)
+    field = task && JS.document.getElementById(detail_field_id(task, "category"))
+    field[:value] = task["category_id"].to_s if field
   end
 
   # 付け外しを続けてクリックしても取りこぼさないよう、画面には先に反映しておき、
@@ -328,6 +351,12 @@ class TaskBoard < Funicular::Component
     return unless task
     raw = field_value(task, "estimate")
     update_task(task["id"], estimate_pomodoros: raw.empty? ? nil : raw.to_i)
+  end
+
+  def handle_category_change(_event)
+    task = tree.find(state[:selected_id])
+    return unless task
+    change_category(task["id"], field_value(task, "category").to_i)
   end
 
   def handle_starts_on_change(_event)
@@ -597,6 +626,7 @@ class TaskBoard < Funicular::Component
       end
 
       render_tag_picker(task)
+      render_category_field(task)
 
       parent = task["parent_id"] && t.find(task["parent_id"])
       component(ParentPicker,
@@ -680,6 +710,22 @@ class TaskBoard < Funicular::Component
                   placeholder: "「#{task["title"]}」のサブタスク",
                   autofocus: false,
                   on_submit: add_here(task["id"]))
+      end
+    end
+  end
+
+  # 右ペインのカテゴリ。サブタスクは親と同じカテゴリに揃うので、見せるだけで選べなくする
+  def render_category_field(task)
+    subtask = !task["parent_id"].nil?
+    div(key: "category-#{task["id"]}", class: "fmn-detail__field") do
+      label(for: detail_field_id(task, "category"), class: "fmn-detail__label") do
+        subtask ? "カテゴリ（親タスクと同じ）" : "カテゴリ"
+      end
+      tag("select", id: detail_field_id(task, "category"), class: "fmn-detail__input",
+          disabled: subtask, onchange: :handle_category_change) do
+        state[:categories].each do |c|
+          option(key: c["id"], value: c["id"].to_s, selected: c["id"] == task["category_id"]) { c["name"] }
+        end
       end
     end
   end

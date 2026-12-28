@@ -1,11 +1,16 @@
 # カテゴリの管理（追加・名前変更・削除）。タスク画面とは別の、ふつうの
 # Rails 画面（Turboでの遷移のみ。Funicular は使わない）。
+# GET /categories.json はタスク画面（Funicular）がカテゴリを選ぶ欄に使う一覧。
 class CategoriesController < ApplicationController
   before_action :require_login
   before_action :set_category, only: %i[ edit update destroy ]
 
   def index
     @categories = current_user.categories.ordered
+    respond_to do |format|
+      format.html
+      format.json
+    end
   end
 
   def new

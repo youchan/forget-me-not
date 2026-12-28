@@ -150,6 +150,7 @@
 .fmn-detail__title-input.is-done { color: var(--fmn-muted); text-decoration: line-through; }
 .fmn-detail__fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr)); gap: .75rem; }
 .fmn-detail__field { display: grid; gap: .25rem; }
+.fmn-detail__input:disabled { background: var(--fmn-soft); color: var(--fmn-muted); }
 .fmn-detail__label { font-size: .8125rem; font-weight: 500; color: var(--fmn-muted); }
 /* 親タスクの付け替え */
 .fmn-parent__current { text-align: left; cursor: pointer; overflow-wrap: anywhere; color: inherit; }

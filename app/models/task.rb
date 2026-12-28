@@ -24,6 +24,7 @@ class Task < ApplicationRecord
   validate :due_on_not_before_starts_on
   validate :parent_owned_by_same_user
   validate :parent_not_self_or_descendant
+  validate :parent_not_moved_across_categories, on: :update
   validate :category_owned_by_same_user
   validate :tags_owned_by_same_user
   validate :tags_in_same_category
@@ -125,6 +126,13 @@ class Task < ApplicationRecord
     if parent.id == id || parent.ancestors.any? { |a| a.id == id }
       errors.add(:parent, "自分自身やサブタスクの下には移動できへんで")
     end
+  end
+
+  # 親の付け替えは同じカテゴリの中だけ。カテゴリはルートタスクで選んで変える。
+  # category_id は assign_category で新しい親に揃っているので、保存されている値と比べる
+  def parent_not_moved_across_categories
+    return unless parent && will_save_change_to_parent_id?
+    errors.add(:parent, "別のカテゴリのタスクの下には移動できへんで") if parent.category_id != category_id_in_database
   end
 
   # 新規作成時や親を付け替えた時は、兄弟の末尾に並べる

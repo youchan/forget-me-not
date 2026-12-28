@@ -36,10 +36,22 @@ class TaskTreeTest < ActiveSupport::TestCase
     assert_equal [ 4, 3, 2 ], ids(tree.children_of_id(1))
   end
 
+  test "親の候補は同じカテゴリのタスクだけ" do
+    tree = TaskTree.new([
+      task(1, category_id: 1),
+      task(2, category_id: 1),
+      task(3, category_id: 1, parent_id: 2),
+      task(4, category_id: 2),
+      task(5, category_id: 2, parent_id: 4)
+    ])
+
+    assert_equal [ [ 2, "t2" ], [ 3, "t2 › t3" ] ], tree.parent_candidates(tree.find(1))
+  end
+
   private
 
-  def task(id, position: id, parent_id: nil, starts_on: nil, due_on: nil)
-    { "id" => id, "parent_id" => parent_id, "position" => position, "title" => "t#{id}",
+  def task(id, position: id, parent_id: nil, category_id: 1, starts_on: nil, due_on: nil)
+    { "id" => id, "parent_id" => parent_id, "category_id" => category_id, "position" => position, "title" => "t#{id}",
       "starts_on" => starts_on, "due_on" => due_on, "done" => false }
   end
 
