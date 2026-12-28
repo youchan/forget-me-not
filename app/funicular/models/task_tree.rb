@@ -23,7 +23,7 @@ class TaskTree
       @children[key] << t
     end
     @children.each do |_key, list|
-      list.sort! { |a, b| compare_position(a, b) }
+      list.sort! { |a, b| compare_tasks(a, b) }
     end
   end
 
@@ -130,6 +130,22 @@ class TaskTree
       result << [ t["id"], path ] unless done?(t) || t["id"] == moving["parent_id"]
       collect_parent_candidates(children_of(t), path, moving, result)
     end
+  end
+
+  # 期限（なければ開始日）の古い順。どちらもないものは下に置き、
+  # 同じ日付どうし・日付なしどうしは position の順にする
+  def compare_tasks(a, b)
+    a_date = sort_date(a)
+    b_date = sort_date(b)
+    return compare_position(a, b) if a_date == b_date
+    return 1 if a_date.nil?
+    return -1 if b_date.nil?
+    a_date <=> b_date
+  end
+
+  # "2026-12-28" の形なので、文字列のまま比べれば日付順になる
+  def sort_date(task)
+    task["due_on"] || task["starts_on"]
   end
 
   def compare_position(a, b)
