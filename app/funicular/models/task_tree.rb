@@ -114,10 +114,12 @@ class TaskTree
   end
 
   # task の親にできるタスクを [id, path] の配列にして、木の並び順で返す。
-  # 自分と子孫、今の親、完了したものは除く
+  # 自分と子孫、今の親、完了したもの、別のカテゴリのものは除く
   def parent_candidates(task)
     result = []
-    collect_parent_candidates(roots, nil, task, result)
+    # サブタスクは親と同じカテゴリなので、カテゴリはルートだけ見ればよい
+    same_category = roots.select { |t| t["category_id"] == task["category_id"] }
+    collect_parent_candidates(same_category, nil, task, result)
     result
   end
 

@@ -63,6 +63,19 @@ class TasksControllerTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "カテゴリを変えられる。他人のカテゴリには変えられない" do
+    home = @user.categories.create!(name: "家")
+    task = @user.tasks.create!(title: "t")
+
+    patch task_url(task, format: :json), params: { task: { category_id: home.id } }, as: :json
+    assert_response :success
+    assert_equal home.id, response.parsed_body["category_id"]
+
+    patch task_url(task, format: :json), params: { task: { category_id: create_user.default_category.id } }, as: :json
+    assert_response :unprocessable_content
+    assert_equal home, task.reload.category
+  end
+
   test "タグを付けてタスクを作れる" do
     tag = create_tag(@user, "買い物")
     post tasks_url(format: :json), params: { task: { title: "牛乳", tag_ids: [ tag.id ] } }, as: :json
