@@ -65,7 +65,8 @@ class TaskBoard < Funicular::Component
   # タグで絞り込み中なら、作った直後に一覧から消えないようそのタグを付ける。
   # タグは同じカテゴリのタスクにしか付けられないので、「すべて」を見ているときの
   # ルートタスクはタグのカテゴリに入れ、別カテゴリの親の下ではタグを付けない
-  def create_task(attrs)
+  # ブロックを渡すと、追加できたあとに作ったタスクを渡して呼ぶ
+  def create_task(attrs, &after)
     category_id = Funicular.active_category_id
     category_id = category_id.empty? ? nil : category_id.to_i
     active_tag = state[:tags].find { |tg| tg["id"] == state[:active_tag_id] }
@@ -78,6 +79,7 @@ class TaskBoard < Funicular::Component
     Funicular::HTTP.post("#{Funicular.mount_base_path}/tasks.json", { task: attrs }) do |response|
       if response.ok
         patch(tasks: state[:tasks] + [ response.data ], error: nil)
+        after.call(response.data) if after
       else
         show_error(response, "追加できませんでした")
       end
@@ -215,6 +217,17 @@ class TaskBoard < Funicular::Component
     -> { patch(current_parent_id: nil, selected_id: nil) }
   end
 
+  # 左ペインでの追加: 続けて日付やタグを入れられるよう、追加したタスクを右ペインで開く。
+  # 返事を待つ間に別の階層へ移っていたら、今の選択を変えない
+  def add_to_list(parent_id)
+    ->(title, estimate) {
+      create_task(title: title, estimate_pomodoros: estimate, parent_id: parent_id) do |task|
+        patch(selected_id: task["id"]) if state[:current_parent_id] == parent_id
+      end
+    }
+  end
+
+  # 右ペインでのサブタスクの追加: 続けて分割できるよう、親を開いたままにする
   def add_here(parent_id)
     ->(title, estimate) { create_task(title: title, estimate_pomodoros: estimate, parent_id: parent_id) }
   end
@@ -477,7 +490,7 @@ class TaskBoard < Funicular::Component
                       form_id: "add-at-#{current_parent_id || "root"}",
                       placeholder: crumbs.empty? ? "やることを追加（Enter）" : "「#{crumbs.last["title"]}」に追加",
                       autofocus: false,
-                      on_submit: add_here(current_parent_id))
+                      on_submit: add_to_list(current_parent_id))
 
             if list.empty?
               p(class: "fmn-empty") { empty_message(t.children_of_id(current_parent_id), "タスクがありません") }
