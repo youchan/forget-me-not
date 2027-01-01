@@ -1,0 +1,36 @@
+# 本番用。forget-me-not と認証サービス（auth/）をまとめて起動する。準備は README.md を参照。
+name: forget-me-not
+
+services:
+  auth:
+    build: ./auth
+    image: forget-me-not-auth
+    container_name: forget-me-not-auth
+    restart: unless-stopped
+    env_file: auth/.env.production
+    ports:
+      - "127.0.0.1:3002:80"
+    volumes:
+      - ./auth/storage:/rails/storage
+    healthcheck: &healthcheck
+      test: [ "CMD", "curl", "-fsS", "-o", "/dev/null", "http://localhost/up" ]
+      interval: 10s
+      start_period: 60s
+
+  forget-me-not:
+    build: .
+    image: forget-me-not
+    container_name: forget-me-not
+    restart: unless-stopped
+    env_file: .env.production
+    environment:
+      # トークンの受け取りは、外（nginx）を回らずコンテナ同士で直接行う
+      AUTH_INTERNAL_URL: http://auth
+    ports:
+      - "127.0.0.1:3001:80"
+    volumes:
+      - ./storage:/rails/storage
+    depends_on:
+      auth:
+        condition: service_healthy
+    healthcheck: *healthcheck

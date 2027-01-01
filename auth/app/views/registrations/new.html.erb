@@ -1,0 +1,27 @@
+<% content_for :title, "新規登録" %>
+
+<div data-controller="webauthn-registration"
+  data-webauthn-registration-options-url-value="<%= registration_options_path %>"
+  data-webauthn-registration-registrations-url-value="<%= registrations_path %>">
+  <h1>新規登録</h1>
+
+  <p data-webauthn-registration-target="error" class="message error hidden"></p>
+
+  <form data-action="submit->webauthn-registration#register">
+    <div class="field">
+      <label for="email">メールアドレス</label>
+      <input type="email" id="email" required autofocus autocomplete="email webauthn"
+        data-webauthn-registration-target="email">
+    </div>
+
+    <div class="field">
+      <label for="nickname">パスキーの名前(任意)</label>
+      <input type="text" id="nickname" placeholder="例: MacBook"
+        data-webauthn-registration-target="nickname">
+    </div>
+
+    <button type="submit" data-webauthn-registration-target="submit">パスキーを登録する</button>
+  </form>
+
+  <p class="switch">もうアカウント持ってる? <%= link_to "ログイン", sign_in_path %></p>
+</div>

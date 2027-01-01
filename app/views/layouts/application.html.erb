@@ -48,7 +48,7 @@
                  class="hidden absolute right-0 top-full mt-2 w-44 bg-white border border-gray-200 rounded-md shadow-lg py-1 z-10">
               <%= link_to "カテゴリを編集", categories_path, class: "block px-4 py-2 text-sm hover:bg-gray-50" %>
               <%= link_to "タグを編集", tags_path, class: "block px-4 py-2 text-sm hover:bg-gray-50" %>
-              <%= button_to "ログアウト", sign_out_path, method: :delete,
+              <%= button_to "ログアウト", sign_out_path, method: :delete, data: { turbo: false },
                     class: "block w-full text-left px-4 py-2 text-sm hover:bg-gray-50 bg-transparent cursor-pointer" %>
             </div>
           </div>

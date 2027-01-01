@@ -1,0 +1,5 @@
+<% content_for :title, "アカウント" %>
+
+<h1>アカウント</h1>
+<p><%= current_user.email %> でログインしてるで</p>
+<%= button_to "ログアウト", sign_out_path, method: :delete %>

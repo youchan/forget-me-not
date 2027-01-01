@@ -11,14 +11,10 @@ Rails.application.routes.draw do
   # 旧 Todo の URL から来た場合
   get "todos", to: redirect { |_params, request| "#{request.script_name}/tasks" }
 
-  get "sign_up", to: "registrations#new", as: :sign_up
-  post "registrations/options", to: "registrations#options", as: :registration_options
-  post "registrations", to: "registrations#create", as: :registrations
-
+  # ログインは認証サービス（auth/）で行う。POST /auth/sso で送り出し（OmniAuth）、戻りを callback で受ける
   get "sign_in", to: "sessions#new", as: :sign_in
+  get "auth/sso/callback", to: "sessions#create"
   delete "sign_out", to: "sessions#destroy", as: :sign_out
-  post "sessions/options", to: "sessions#options", as: :session_options
-  post "sessions", to: "sessions#create", as: :sessions
 
   # Define your application routes per the DSL in https://guides.rubyonrails.org/routing.html
 

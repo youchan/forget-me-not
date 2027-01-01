@@ -2,6 +2,8 @@
 
 自分用のTODOアプリ。Rails 8.1 + SQLite。画面は Funicular（PicoRuby.wasm）で `app/funicular/` にある。
 
+ログインは、ほかのアプリと共有する認証サービスに任せている。`auth/` にある別の Rails アプリで、パスキーとユーザーを持ち、OpenID Connect で各アプリにログインを提供する。構成、本番の手順、アプリのつなぎ方は README.md にある。
+
 ## このアプリに入れたい機能のTODOを読む
 
 入れたい機能は、本番の forget-me-not 自体に `forget-me-not` タグ付きで登録してある。
@@ -44,6 +46,8 @@ docker exec -e ID=1 forget-me-not bin/rails api_tokens:revoke
 クラウドのClaude Codeでは、環境の設定で `sweet-programming.net` への通信を許可し、同じ名前の環境変数にトークンを入れる。
 
 ## テスト
+
+ルートと `auth/` のそれぞれで実行する。
 
 ```sh
 bin/rails test
