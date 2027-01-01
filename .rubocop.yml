@@ -1,6 +1,14 @@
 # Omakase Ruby styling for Rails
 inherit_gem: { rubocop-rails-omakase: rubocop.yml }
 
+# 認証サービスは別のアプリなので、auth/ で bin/rubocop を実行する
+inherit_mode:
+  merge:
+    - Exclude
+AllCops:
+  Exclude:
+    - auth/**/*
+
 # Overwrite or add rules to create your own house style
 #
 # # Use `[a, [b, c]]` not `[ a, [ b, c ] ]`

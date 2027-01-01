@@ -1,0 +1,12 @@
+/.bundle
+/.env*
+/config/*.key
+/log/*
+/tmp/*
+!/log/.keep
+!/tmp/.keep
+/storage/*
+!/storage/.keep
+/public/assets
+/.dockerignore
+/Dockerfile*

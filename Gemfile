@@ -67,7 +67,10 @@ group :development do
   gem "dotenv-rails"
 end
 
-gem "webauthn", "~> 3.4"
+# ログインは認証サービス（auth/）に任せる（OpenID Connect）
+gem "omniauth"
+gem "omniauth_openid_connect"
+gem "omniauth-rails_csrf_protection"
 
 # Ruby で書くブラウザ側アプリ（PicoRuby.wasm）。破壊的変更が続いているのでバージョンを固定する
 gem "funicular", "0.5.2"

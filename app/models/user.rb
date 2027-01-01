@@ -1,5 +1,9 @@
+# ログインの本人確認は認証サービス（auth/）が行い、ここには TODO の持ち主としての情報だけを置く。
 class User < ApplicationRecord
-  has_many :passkeys, dependent: :destroy
+  # 認証サービスが渡すユーザーID（sub）。認証サービスを分ける前のパスキー用の ID を
+  # そのまま引き継いでいるので、列名は webauthn_id のまま
+  alias_attribute :auth_uid, :webauthn_id
+
   has_many :tasks, dependent: :destroy
   has_many :categories, dependent: :destroy
   has_many :tags, dependent: :destroy
@@ -11,7 +15,13 @@ class User < ApplicationRecord
 
   validates :email, presence: true, uniqueness: true,
     format: { with: URI::MailTo::EMAIL_REGEXP }
-  validates :webauthn_id, presence: true, uniqueness: true
+  validates :auth_uid, presence: true, uniqueness: true
+
+  # 認証サービスから戻ってきた人に対応するユーザー。初めてなら作る。
+  # 突き合わせは uid だけで行う（メールアドレスは変わりうるので、最新のものに合わせる）
+  def self.from_auth(uid:, email:)
+    find_or_initialize_by(auth_uid: uid).tap { |user| user.update!(email: email) }
+  end
 
   # タスクは必ずどこかのカテゴリに入る。選ばなかった／カテゴリを削除された
   # タスクの行き先として、ユーザーごとに常に1つ存在させる

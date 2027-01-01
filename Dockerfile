@@ -1,10 +1,8 @@
 # syntax=docker/dockerfile:1
 # check=error=true
 
-# This Dockerfile is designed for production, not development. Use with Kamal or build'n'run by hand:
-# docker build -t forget-me-not .
-# docker run -d --restart unless-stopped --env-file .env.production -p 127.0.0.1:3001:80 -v "$PWD/storage:/rails/storage" --name forget-me-not forget-me-not
-# .env.production needs SECRET_KEY_BASE, ADDITIONAL_HOST and WEBAUTHN_ORIGIN (plus RELATIVE_URL_ROOT when mounted under a path).
+# This Dockerfile is designed for production, not development. compose.yaml builds and runs it with the auth service.
+# See README.md for the settings it needs.
 
 # For a containerized dev environment, see Dev Containers: https://guides.rubyonrails.org/getting_started_with_devcontainer.html
 

@@ -9,7 +9,7 @@ Funicular::Testing.ensure_compiled!
 module ActiveSupport
   class TestCase
     def create_user(email = "user#{SecureRandom.hex(4)}@example.com")
-      User.create!(email: email, webauthn_id: SecureRandom.hex(16))
+      User.create!(email: email, auth_uid: SecureRandom.hex(16))
     end
 
     def create_tag(user, name, category = user.default_category)

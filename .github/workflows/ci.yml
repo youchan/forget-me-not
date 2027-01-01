@@ -8,6 +8,12 @@ on:
 jobs:
   scan_ruby:
     runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        directory: [ ".", auth ]
+    defaults:
+      run:
+        working-directory: ${{ matrix.directory }}
 
     steps:
       - name: Checkout code
@@ -17,6 +23,7 @@ jobs:
         uses: ruby/setup-ruby@v1
         with:
           bundler-cache: true
+          working-directory: ${{ matrix.directory }}
 
       - name: Scan for common Rails security vulnerabilities using static analysis
         run: bin/brakeman --no-pager
@@ -26,6 +33,12 @@ jobs:
       
   scan_js:
     runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        directory: [ ".", auth ]
+    defaults:
+      run:
+        working-directory: ${{ matrix.directory }}
 
     steps:
       - name: Checkout code
@@ -35,14 +48,21 @@ jobs:
         uses: ruby/setup-ruby@v1
         with:
           bundler-cache: true
+          working-directory: ${{ matrix.directory }}
 
       - name: Scan for security vulnerabilities in JavaScript dependencies
         run: bin/importmap audit
 
   lint:
     runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        directory: [ ".", auth ]
+    defaults:
+      run:
+        working-directory: ${{ matrix.directory }}
     env:
-      RUBOCOP_CACHE_ROOT: tmp/rubocop
+      RUBOCOP_CACHE_ROOT: ${{ github.workspace }}/tmp/rubocop
     steps:
       - name: Checkout code
         uses: actions/checkout@v6
@@ -51,6 +71,7 @@ jobs:
         uses: ruby/setup-ruby@v1
         with:
           bundler-cache: true
+          working-directory: ${{ matrix.directory }}
 
       - name: Prepare RuboCop cache
         uses: actions/cache@v4
@@ -58,9 +79,9 @@ jobs:
           DEPENDENCIES_HASH: ${{ hashFiles('.ruby-version', '**/.rubocop.yml', '**/.rubocop_todo.yml', 'Gemfile.lock') }}
         with:
           path: ${{ env.RUBOCOP_CACHE_ROOT }}
-          key: rubocop-${{ runner.os }}-${{ env.DEPENDENCIES_HASH }}-${{ github.ref_name == github.event.repository.default_branch && github.run_id || 'default' }}
+          key: rubocop-${{ matrix.directory }}-${{ runner.os }}-${{ env.DEPENDENCIES_HASH }}-${{ github.ref_name == github.event.repository.default_branch && github.run_id || 'default' }}
           restore-keys: |
-            rubocop-${{ runner.os }}-${{ env.DEPENDENCIES_HASH }}-
+            rubocop-${{ matrix.directory }}-${{ runner.os }}-${{ env.DEPENDENCIES_HASH }}-
 
       - name: Lint code for consistent style
         run: bin/rubocop -f github

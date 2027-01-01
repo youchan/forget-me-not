@@ -2,7 +2,7 @@ class RegistrationsController < ApplicationController
   before_action :require_sign_up_enabled
 
   def new
-    redirect_to tasks_path if logged_in?
+    redirect_to root_path if logged_in?
   end
 
   # POST /registrations/options
@@ -17,16 +17,17 @@ class RegistrationsController < ApplicationController
       return render json: { error: "このメールアドレスはもう登録済みやで" }, status: :unprocessable_content
     end
 
-    webauthn_id = WebAuthn.generate_user_id
+    # パスキーのユーザーハンドルと、他のアプリに渡すユーザーID（sub）を兼ねる
+    uid = WebAuthn.generate_user_id
 
     create_options = WebAuthn::Credential.options_for_create(
-      user: { id: webauthn_id, name: email, display_name: email }
+      user: { id: uid, name: email, display_name: email }
     )
 
     session[:webauthn_registration] = {
       challenge: create_options.challenge,
       email: email,
-      webauthn_id: webauthn_id
+      uid: uid
     }
 
     render json: create_options
@@ -47,7 +48,7 @@ class RegistrationsController < ApplicationController
 
       user = nil
       ActiveRecord::Base.transaction do
-        user = User.create!(email: registration["email"], webauthn_id: registration["webauthn_id"])
+        user = User.create!(email: registration["email"], uid: registration["uid"])
         user.passkeys.create!(
           external_id: webauthn_credential.id,
           public_key: webauthn_credential.public_key,
@@ -56,10 +57,7 @@ class RegistrationsController < ApplicationController
         )
       end
 
-      session.delete(:webauthn_registration)
-      session[:user_id] = user.id
-
-      render json: { redirect_to: tasks_path }
+      render json: { redirect_to: sign_in(user) }
     rescue WebAuthn::Error => e
       render json: { error: "パスキーの登録に失敗したで: #{e.message}" }, status: :unprocessable_content
     rescue ActiveRecord::RecordInvalid => e

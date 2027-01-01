@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html lang="ja">
+  <head>
+    <title><%= content_for(:title) || "アカウント" %></title>
+    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <%= csrf_meta_tags %>
+
+    <link rel="icon" href="<%= asset_path("icon.png", skip_pipeline: true) %>" type="image/png">
+    <link rel="icon" href="<%= asset_path("icon.svg", skip_pipeline: true) %>" type="image/svg+xml">
+
+    <%= stylesheet_link_tag "application" %>
+    <%= javascript_importmap_tags %>
+  </head>
+
+  <body>
+    <main>
+      <% if notice.present? %>
+        <p class="message notice"><%= notice %></p>
+      <% end %>
+      <%= yield %>
+    </main>
+  </body>
+</html>

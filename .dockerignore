@@ -49,3 +49,7 @@
 # Ignore Docker-related files
 /.dockerignore
 /Dockerfile*
+
+# 認証サービスは別のイメージ（auth/Dockerfile）
+/auth/
+/compose.yaml
